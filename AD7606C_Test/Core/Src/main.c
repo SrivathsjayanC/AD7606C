@@ -128,7 +128,7 @@ int main(void)
 //  AD7606C16_ReadReg(&ADC, AD7606_REG_RANGE_CH1_CH2, (uint8_t*)&adc_data);
 //  HAL_Delay(500);
 
-  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_1, AD7606C_RANGE_5V);
+  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_1, AD7606C_RANGE_SE_UP_5V);
   HAL_Delay(500);
   AD7606C16_ReadReg(&ADC, AD7606_REG_RANGE_CH1_CH2, (uint8_t*)&adc_data);
   HAL_Delay(500);

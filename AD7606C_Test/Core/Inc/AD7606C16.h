@@ -110,18 +110,18 @@ typedef enum
 //@range
 typedef enum
 {
-    AD7606C_RANGE_P2V5  = 0x00U,    /*!< ±2.5 V Single-Ended */
-	AD7606C_RANGE_P5V   = 0x01U,    /*!< ±5 V Single-Ended */
-	AD7606C_RANGE_P6V25 = 0x02U,    /*!< ±6.25 V Single-Ended */
-	AD7606C_RANGE_P10V  = 0x03U,    /*!< ±10 V Single-Ended */
-	AD7606C_RANGE_P12V5 = 0x04U,    /*!< ±12.5 V Single-Ended */
-	AD7606C_RANGE_5V    = 0x05U,    /*!< 0 V to 5 V Single-Ended */
-	AD7606C_RANGE_10V   = 0x06U,    /*!< 0 V to 10 V Single-Ended */
-	AD7606C_RANGE_12V5  = 0x07U,    /*!< 0 V to 12.5 V Single-Ended */
-	AD7606C_RANGE_D5V   = 0x08U,    /*!< ±5 V Differential */
-	AD7606C_RANGE_D10V  = 0x09U,    /*!< ±10 V Differential */
-	AD7606C_RANGE_D12V5 = 0x0AU,    /*!< ±12.5 V Differential */
-	AD7606C_RANGE_D20V  = 0x0BU     /*!< ±20 V Differential */
+    AD7606C_RANGE_SE_BP_2_5V   = 0x00U,    /*!< ±2.5 V Single-Ended */
+	AD7606C_RANGE_SE_BP_5V     = 0x01U,    /*!< ±5 V Single-Ended */
+	AD7606C_RANGE_SE_BP_6_25V  = 0x02U,    /*!< ±6.25 V Single-Ended */
+	AD7606C_RANGE_SE_BP_10V    = 0x03U,    /*!< ±10 V Single-Ended */
+	AD7606C_RANGE_SE_BP_12_5V  = 0x04U,    /*!< ±12.5 V Single-Ended */
+	AD7606C_RANGE_SE_UP_5V     = 0x05U,    /*!< 0 V to 5 V Single-Ended */
+	AD7606C_RANGE_SE_UP_10V    = 0x06U,    /*!< 0 V to 10 V Single-Ended */
+	AD7606C_RANGE_SE_UP_12_5V  = 0x07U,    /*!< 0 V to 12.5 V Single-Ended */
+	AD7606C_RANGE_DIFF_5V      = 0x08U,    /*!< ±5 V Differential */
+	AD7606C_RANGE_DIFF_10V     = 0x09U,    /*!< ±10 V Differential */
+	AD7606C_RANGE_DIFF_12_5V   = 0x0AU,    /*!< ±12.5 V Differential */
+	AD7606C_RANGE_DIFF_20V     = 0x0BU     /*!< ±20 V Differential */
 } AD7606C16_Range_t;
 //@channel_no
 typedef enum
@@ -230,6 +230,8 @@ typedef struct
 #define AD7606C16_LSB_DIFF_BP_12_5V   0.3815f   // ±12.5 V         (381.5 µV)
 #define AD7606C16_LSB_DIFF_BP_20V     0.61035f  // ±20 V           (610.35 µV)
 
+#define __AD7606C16_MAX_GAIN  0x3F
+
 #define __AD7606C16_ADDR_POS 0x8U
 
 #define __AD7606C16_WEN 0x00U
@@ -290,21 +292,35 @@ typedef struct
 #define FLAG_SET SET
 #define FLAG_RESET RESET
 
-HAL_StatusTypeDef AD7606C16_WriteReg(AD7606C16_Handle_t *hadc, AD7606C16_RegTypeDef_t reg, uint8_t data);
+HAL_StatusTypeDef AD7606C16_Init (AD7606C16_Handle_t *hadc);
+HAL_StatusTypeDef AD7606C_Move_to_ADC_Read_Mode (AD7606C16_Handle_t *hadc);
+HAL_StatusTypeDef AD7606C16_WriteReg (AD7606C16_Handle_t *hadc, AD7606C16_RegTypeDef_t ad7606_reg, uint8_t data);
+HAL_StatusTypeDef AD7606C16_ReadReg (AD7606C16_Handle_t *hadc, AD7606C16_RegTypeDef_t ad7606_reg, uint8_t * p_Data);
+HAL_StatusTypeDef AD7606C16_Reset_Full (AD7606C16_Handle_t *hadc);
 
-HAL_StatusTypeDef AD7606C_Move_to_ADC_Read_Mode(AD7606C16_Handle_t *hadc);
+HAL_StatusTypeDef AD7606C16_Set_Ch_Range (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, AD7606C16_Range_t ad7606c_range);
+HAL_StatusTypeDef AD7606C16_Set_Ch_High_Bandwidth (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t En_Di);
+uint8_t AD7606C16_Get_Ch_High_Bandwidth (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no);
 
-HAL_StatusTypeDef AD7606C16_ReadReg(AD7606C16_Handle_t *hadc,AD7606C16_RegTypeDef_t reg,uint8_t *pData);
-HAL_StatusTypeDef AD7606C16_Init(AD7606C16_Handle_t *hadc);
-HAL_StatusTypeDef AD7606C16_Reset_Full(AD7606C16_Handle_t *hadc);
-HAL_StatusTypeDef AD7606C16_Set_Ch_Range(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,AD7606C16_Range_t range);
-HAL_StatusTypeDef AD7606C16_Set_Ch_Phase_Calib(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t phase);
-HAL_StatusTypeDef AD7606C16_Set_Ch_Offset_Calib(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t offset);
-HAL_StatusTypeDef AD7606C16_Set_Ch_Gain_Calib(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t gain);
-HAL_StatusTypeDef AD7606_Get_ADC_Value(AD7606C16_Handle_t *hadc,uint16_t *pData);
-HAL_StatusTypeDef AD7606C16_Set_Digital_Diag(AD7606C16_Handle_t *hadc,AD7606C16_Diag_En_t error,uint8_t en_di);
-uint8_t AD7606C16_Get_Digital_Diag_Err(AD7606C16_Handle_t *hadc,AD7606C16_Diag_Error_t error);
-HAL_StatusTypeDef AD7606C16_Set_Open_Detect_En_Di(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t en_di);
-uint8_t AD7606C16_Get_Open_Detect(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no);
-HAL_StatusTypeDef AD7606C16_Set_Diag_Mux_Ctrl(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,AD7606C16_Diag_Mux_t diag_mux);
+HAL_StatusTypeDef AD7606C16_Set_Oversampling_Ratio (AD7606C16_Handle_t *hadc, AD7606C16_Os_Ratio_t ad7606c_os_ratio);
+HAL_StatusTypeDef AD7606C16_Set_Oversampling_Padding (AD7606C16_Handle_t *hadc, AD7606C16_Os_Pad_t ad7606c_os_pad);
+
+HAL_StatusTypeDef AD7606C16_Set_Ch_Gain_Calib (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t gain);
+HAL_StatusTypeDef AD7606C16_Get_Ch_Gain_Calib (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t * p_Data);
+HAL_StatusTypeDef AD7606C16_Set_Ch_Offset_Calib (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, int8_t offset);
+HAL_StatusTypeDef AD7606C16_Get_Ch_Offset_Calib (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t * p_Data);
+HAL_StatusTypeDef AD7606C16_Set_Ch_Phase_Calib (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t phase);
+HAL_StatusTypeDef AD7606C16_Get_Ch_Phase_Calib (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t * p_Data);
+
+HAL_StatusTypeDef AD7606C16_Set_Digital_Diag_En (AD7606C16_Handle_t *hadc, AD7606C16_Diag_En_t ad7606c_diag_en, uint8_t en_di);
+uint8_t AD7606C16_Get_Digital_Diag_Err (AD7606C16_Handle_t *hadc, AD7606C16_Diag_Error_t ad7606c_err);
+HAL_StatusTypeDef AD7606C16_Set_Open_Detect (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, uint8_t en_di);
+uint8_t AD7606C16_Get_Open_Detect (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no);
+HAL_StatusTypeDef AD7606C16_Set_Diag_Mux_Ctrl (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t ad7606c_channel_no, AD7606C16_Diag_Mux_t ad7606c_diag_mux);
+
+HAL_StatusTypeDef AD7606C16_Get_FS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Data);
+HAL_StatusTypeDef AD7606C16_Get_OS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Data);
+HAL_StatusTypeDef AD7606_Get_ADC_Value (AD7606C16_Handle_t *hadc, uint16_t * p_Data);
+
+
 #endif /* AD7606C16_H_ */
