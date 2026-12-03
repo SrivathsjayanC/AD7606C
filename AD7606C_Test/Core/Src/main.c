@@ -41,7 +41,10 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+SPI_HandleTypeDef hspi1;
 SPI_HandleTypeDef hspi3;
+
+TIM_HandleTypeDef htim6;
 
 UART_HandleTypeDef huart2;
 
@@ -54,6 +57,8 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_SPI3_Init(void);
 static void MX_USART2_UART_Init(void);
+static void MX_TIM6_Init(void);
+static void MX_SPI1_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -94,23 +99,46 @@ int main(void)
   MX_GPIO_Init();
   MX_SPI3_Init();
   MX_USART2_UART_Init();
+  MX_TIM6_Init();
+  MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
-  ADC.hspi = &hspi3;
-  ADC.CS_Port = GPIOA;
-  ADC.CS_Pin = GPIO_PIN_4;
-  ADC.RST_Port = GPIOB;
-  ADC.RST_Pin = GPIO_PIN_0;
-  ADC.CONVST_Port = GPIOC;
-  ADC.CONVST_Pin = GPIO_PIN_0;
-  ADC.BUSY_Port = GPIOC;
-  ADC.BUSY_Pin = GPIO_PIN_1;
+  HAL_TIM_Base_Start(&htim6);
+
+  ADC.hspi = &hspi1;
+  ADC.CS_Port = CS_ADC_GPIO_Port;
+  ADC.CS_Pin = CS_ADC_Pin;
+  ADC.RST_Port = RESET_ADC_GPIO_Port;
+  ADC.RST_Pin = RESET_ADC_Pin;
+  ADC.CONVST_Port = CONVST_ADC_GPIO_Port;
+  ADC.CONVST_Pin = CONVST_ADC_Pin;
+  ADC.BUSY_Port = BUSY_ADC_GPIO_Port;
+  ADC.BUSY_Pin = BUSY_ADC_Pin;
+
   ADC.Init.op_mode = AD7606C16_MODE_NORMAL;
   ADC.Init.dout_mode = AD7606C16_DOUTX_1;
 
-  AD7606C16_Init(&ADC);
+//  AD7606C16_Init(&ADC);
   uint16_t adc_data[8];
   double volt[8];
   uint8_t dada;
+
+  AD7606C16_Reset_Full(&ADC);
+  AD7606C16_ReadReg(&ADC, AD7606_REG_ID, (uint8_t*)&adc_data);
+  HAL_Delay(500);
+//  AD7606C16_ReadReg(&ADC, AD7606_REG_RANGE_CH1_CH2, (uint8_t*)&adc_data);
+//  HAL_Delay(500);
+
+  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_1, AD7606C_RANGE_5V);
+  HAL_Delay(500);
+  AD7606C16_ReadReg(&ADC, AD7606_REG_RANGE_CH1_CH2, (uint8_t*)&adc_data);
+  HAL_Delay(500);
+
+//  AD7606C16_ReadReg(&ADC, AD7606_REG_ID, (uint8_t*)&adc_data);
+//
+  AD7606C_Move_to_ADC_Read_Mode(&ADC);
+
+//  AD7606_Get_Vltg_Value(&ADC, adc_data);
+//  HAL_SPI_Receive(&hspi1, (uint8_t*)&adc_data, 8, 1000);
 
 //  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_SPI_WRITE_ERR,ENABLE);
 //  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_INT_CRC_ERR,ENABLE);
@@ -128,27 +156,32 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-
 	  while(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == 1)
 	  {
-
-
 		  HAL_Delay(100);
-		  AD7606C16_Read_Reg(&ADC, AD7606_REG_RANGE_CH3_CH4,&dada);
-		  sprintf(tx,"%x\r\n",dada);
-		  HAL_UART_Transmit(&huart2,(uint8_t*)tx, strlen(tx), HAL_MAX_DELAY);
-		  HAL_Delay(100);
-
-		  AD7606_Get_Vltg_Value(&ADC,adc_data);
-		  for(int i=0;i<8;i++)
-		  {
-			  volt[i] = adc_data[i]*(float)(10.0/32767.0);
-			  //sprintf(tx, "CH%d = %f\r\n", i + 1, volt[i]);
-			  sprintf(tx,"CH%d = %lf\r",i + 1,volt[i]);
-			  //sprintf(tx,"CH%d = %ld\r",i + 1,adc_data[i]);
-			  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
-		  }
+		  AD7606_Get_Vltg_Value(&ADC, adc_data);
 	  }
+
+//	  while(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == 1)
+//	  {
+//
+//
+//		  HAL_Delay(100);
+//		  AD7606C16_Read_Reg(&ADC, AD7606_REG_RANGE_CH3_CH4,&dada);
+//		  sprintf(tx,"%x\r\n",dada);
+//		  HAL_UART_Transmit(&huart2,(uint8_t*)tx, strlen(tx), HAL_MAX_DELAY);
+//		  HAL_Delay(100);
+//
+//		  AD7606_Get_Vltg_Value(&ADC,adc_data);
+//		  for(int i=0;i<8;i++)
+//		  {
+//			  volt[i] = adc_data[i]*(float)(10.0/32767.0);
+//			  //sprintf(tx, "CH%d = %f\r\n", i + 1, volt[i]);
+//			  sprintf(tx,"CH%d = %lf\r",i + 1,volt[i]);
+//			  //sprintf(tx,"CH%d = %ld\r",i + 1,adc_data[i]);
+//			  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+//		  }
+//	  }
   }
   /* USER CODE END 3 */
 }
@@ -169,10 +202,15 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
-  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLM = RCC_PLLM_DIV2;
+  RCC_OscInitStruct.PLL.PLLN = 8;
+  RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
+  RCC_OscInitStruct.PLL.PLLQ = RCC_PLLQ_DIV2;
+  RCC_OscInitStruct.PLL.PLLR = RCC_PLLR_DIV6;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
     Error_Handler();
@@ -182,7 +220,7 @@ void SystemClock_Config(void)
   */
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
-  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
@@ -191,6 +229,46 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief SPI1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_SPI1_Init(void)
+{
+
+  /* USER CODE BEGIN SPI1_Init 0 */
+
+  /* USER CODE END SPI1_Init 0 */
+
+  /* USER CODE BEGIN SPI1_Init 1 */
+
+  /* USER CODE END SPI1_Init 1 */
+  /* SPI1 parameter configuration*/
+  hspi1.Instance = SPI1;
+  hspi1.Init.Mode = SPI_MODE_MASTER;
+  hspi1.Init.Direction = SPI_DIRECTION_2LINES;
+  hspi1.Init.DataSize = SPI_DATASIZE_16BIT;
+  hspi1.Init.CLKPolarity = SPI_POLARITY_HIGH;
+  hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi1.Init.NSS = SPI_NSS_SOFT;
+  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_256;
+  hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
+  hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
+  hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
+  hspi1.Init.CRCPolynomial = 7;
+  hspi1.Init.CRCLength = SPI_CRC_LENGTH_DATASIZE;
+  hspi1.Init.NSSPMode = SPI_NSS_PULSE_ENABLE;
+  if (HAL_SPI_Init(&hspi1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN SPI1_Init 2 */
+
+  /* USER CODE END SPI1_Init 2 */
+
 }
 
 /**
@@ -230,6 +308,44 @@ static void MX_SPI3_Init(void)
   /* USER CODE BEGIN SPI3_Init 2 */
 
   /* USER CODE END SPI3_Init 2 */
+
+}
+
+/**
+  * @brief TIM6 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM6_Init(void)
+{
+
+  /* USER CODE BEGIN TIM6_Init 0 */
+
+  /* USER CODE END TIM6_Init 0 */
+
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM6_Init 1 */
+
+  /* USER CODE END TIM6_Init 1 */
+  htim6.Instance = TIM6;
+  htim6.Init.Prescaler = 15;
+  htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim6.Init.Period = 65535;
+  htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim6) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim6, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM6_Init 2 */
+
+  /* USER CODE END TIM6_Init 2 */
 
 }
 
@@ -300,35 +416,23 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(CONVST_ADC_GPIO_Port, CONVST_ADC_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOA, CONVST_ADC_Pin|RESET_ADC_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(CS_ADC_GPIO_Port, CS_ADC_Pin, GPIO_PIN_SET);
 
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(RST_ADC_GPIO_Port, RST_ADC_Pin, GPIO_PIN_SET);
-
-  /*Configure GPIO pin : BTN_Pin */
-  GPIO_InitStruct.Pin = BTN_Pin;
+  /*Configure GPIO pins : BTN_Pin BUSY_ADC_Pin */
+  GPIO_InitStruct.Pin = BTN_Pin|BUSY_ADC_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(BTN_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : CONVST_ADC_Pin */
-  GPIO_InitStruct.Pin = CONVST_ADC_Pin;
+  /*Configure GPIO pins : CONVST_ADC_Pin RESET_ADC_Pin */
+  GPIO_InitStruct.Pin = CONVST_ADC_Pin|RESET_ADC_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(CONVST_ADC_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : BUSY_ADC_Pin */
-  GPIO_InitStruct.Pin = BUSY_ADC_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-  HAL_GPIO_Init(BUSY_ADC_GPIO_Port, &GPIO_InitStruct);
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /*Configure GPIO pin : LPUART1_RX_Pin */
   GPIO_InitStruct.Pin = LPUART1_RX_Pin;
@@ -344,20 +448,6 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(CS_ADC_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : LD2_Pin */
-  GPIO_InitStruct.Pin = LD2_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : RST_ADC_Pin */
-  GPIO_InitStruct.Pin = RST_ADC_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(RST_ADC_GPIO_Port, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 

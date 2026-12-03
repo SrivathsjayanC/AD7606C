@@ -1,15 +1,18 @@
 /*
- * ADC7606C-16.h
- *
- *  Created on: Jul 15, 2026
- *      Author: SRIVATHSJAYAN
+ *  @file ADC7606C-16.h
+ *  @date 15 Jul 2026
+ *  @author SRIVATHSJAYAN
  */
 
 #ifndef AD7606C16_H_
 #define AD7606C16_H_
 #include "main.h"
+#include "delay_us.h"
+
 #include<string.h>
 #include<stdio.h>
+
+#define AD7606C_SPI_DELAY HAL_MAX_DELAY
 
 typedef enum
 {
@@ -70,6 +73,40 @@ typedef enum
     AD7606_REG_ID                      = 0x2FU
 
 } AD7606C16_RegTypeDef_t;
+
+
+typedef enum
+{
+    AD7606C_OS_0   = 0x00U, /**< No oversampling (1x) */
+    AD7606C_OS_2   = 0x01U, /**< Oversampling by 2    */
+    AD7606C_OS_4   = 0x02U, /**< Oversampling by 4    */
+    AD7606C_OS_8   = 0x03U, /**< Oversampling by 8    */
+    AD7606C_OS_16  = 0x04U, /**< Oversampling by 16   */
+    AD7606C_OS_32  = 0x05U, /**< Oversampling by 32   */
+    AD7606C_OS_64  = 0x06U, /**< Oversampling by 64   */
+    AD7606C_OS_128 = 0x07U, /**< Oversampling by 128  */
+    AD7606C_OS_256 = 0x08U, /**< Oversampling by 256  */
+} AD7606C16_Os_Ratio_t;
+
+typedef enum
+{
+    AD7606C_OS_PAD_0  = 0x0U, /**< No padding delay (default, back-to-back 1 MSPS burst) */
+    AD7606C_OS_PAD_1  = 0x1U,
+    AD7606C_OS_PAD_2  = 0x2U,
+    AD7606C_OS_PAD_3  = 0x3U,
+    AD7606C_OS_PAD_4  = 0x4U,
+    AD7606C_OS_PAD_5  = 0x5U,
+    AD7606C_OS_PAD_6  = 0x6U,
+    AD7606C_OS_PAD_7  = 0x7U,
+    AD7606C_OS_PAD_8  = 0x8U,
+    AD7606C_OS_PAD_9  = 0x9U,
+    AD7606C_OS_PAD_10 = 0xAU,
+    AD7606C_OS_PAD_11 = 0xBU,
+    AD7606C_OS_PAD_12 = 0xCU,
+    AD7606C_OS_PAD_13 = 0xDU,
+    AD7606C_OS_PAD_14 = 0xEU,
+    AD7606C_OS_PAD_15 = 0xFU, /**< Maximum padding delay */
+} AD7606C16_Os_Pad_t;
 //@range
 typedef enum
 {
@@ -99,6 +136,7 @@ typedef enum
 	AD7606C_CHANNEL_NO_8 = 7U
 
 } AD7606C16_Channel_t;
+
 //@error
 typedef enum
 {
@@ -108,7 +146,18 @@ typedef enum
 	AD7606C_ERR_SPI_WRITE,
 	AD7606C_ERR_SPI_READ,
 	AD7606C_ERR_BUSY_STUCK_HIGH
-} AD7606C16_Error_t;
+} AD7606C16_Diag_Error_t;
+typedef enum
+{
+	AD7606C_EN_ROM_CRC             = 0x00U,
+	AD7606C_EN_MM_CRC              = 0x01U,
+	AD7606C_EN_INT_CRC             = 0x02U,
+	AD7606C_EN_SPI_WRITE           = 0x03U,
+	AD7606C_EN_SPI_READ            = 0x04U,
+	AD7606C_EN_BUSY_STUCK_HIGH     = 0x05U,
+	AD7606C_EN_CLK_FS_OS_COUNTER   = 0x06U,
+	AD7606C_EN_INTERFACE_CHECK     = 0x07U
+} AD7606C16_Diag_En_t;
 //@diag_mux
 typedef enum
 {
@@ -119,8 +168,9 @@ typedef enum
 	AD7606C_DIAG_MUX_DLDO,
 	AD7606C_DIAG_MUX_VDRIVE,
 	AD7606C_DIAG_MUX_AGND,
-	AD7606C_DIAG_MUX_AVCCC
+	AD7606C_DIAG_MUX_AVCC
 } AD7606C16_Diag_Mux_t;
+
 typedef struct
 {
 	uint8_t op_mode;
@@ -149,22 +199,70 @@ typedef struct
 
 } AD7606C16_Handle_t;
 
+
 #define RESET 0x00U
 #define SET 0x01U
 
-#define __UPPER_NIBBLE_MASK 0xF0
-#define __LOWER_NIBBLE_MASK 0x0F
+/**
+ * @brief  LSB step sizes in millivolts (mV) for AD7606C-16 input ranges (V_REF = 2.5 V).
+ * @note   1. Software Mode Only: All ranges except ±5 V and ±10 V bipolar single-ended
+ *            require Software Mode (OS[2:0] = 0b111, configured via registers 0x03–0x06).
+ *         2. Precision: Values below are rounded datasheet figures (Tables 11 & 12).
+ *            For full 16-bit precision across the span, compute exact values using:
+ *            (FSR_mV / 65536.0f).
+ */
+
+// Unipolar Single-Ended Ranges (Straight Binary Output Coding)
+#define AD7606C16_LSB_SE_UP_5V        0.0763f   // 0 V to 5 V      (76.3 µV)
+#define AD7606C16_LSB_SE_UP_10V       0.1526f   // 0 V to 10 V     (152.6 µV)
+#define AD7606C16_LSB_SE_UP_12_5V     0.1907f   // 0 V to 12.5 V   (190.7 µV)
+
+// Bipolar Single-Ended Ranges (Twos Complement Output Coding)
+#define AD7606C16_LSB_SE_BP_2_5V      0.0763f   // ±2.5 V          (76.3 µV)
+#define AD7606C16_LSB_SE_BP_5V        0.1526f   // ±5 V            (152.6 µV)
+#define AD7606C16_LSB_SE_BP_6_25V     0.1907f   // ±6.25 V         (190.7 µV)
+#define AD7606C16_LSB_SE_BP_10V       0.3052f   // ±10 V           (305.2 µV)
+#define AD7606C16_LSB_SE_BP_12_5V     0.3815f   // ±12.5 V         (381.5 µV)
+
+// Bipolar Differential Ranges (Twos Complement Output Coding)
+#define AD7606C16_LSB_DIFF_BP_5V      0.1526f   // ±5 V            (152.6 µV)
+#define AD7606C16_LSB_DIFF_BP_10V     0.3052f   // ±10 V           (305.2 µV)
+#define AD7606C16_LSB_DIFF_BP_12_5V   0.3815f   // ±12.5 V         (381.5 µV)
+#define AD7606C16_LSB_DIFF_BP_20V     0.61035f  // ±20 V           (610.35 µV)
+
 #define __AD7606C16_ADDR_POS 0x8U
 
-#define __AD7606C16_WRITE_READ_POS 14U
-#define __AD7606C16_READ 0x01U
-
-#define __AD7606C16_WEN_POS 15U
 #define __AD7606C16_WEN 0x00U
+#define __AD7606C16_WEN_POS 15U
+
+#define __AD7606C16_READ  0x01U
+#define __AD7606C16_WRITE 0x00U
+#define __AD7606C16_WRITE_READ_POS 14U
+
+#define __AD7606C16_DATA_POS 0U
+
 #define __AD7606C16_OPMODE_POS 0U
 #define __AD7606C16_DOUT_MODE_POS 3U
 #define __AD7606C16_EXT_OS_CLOCK_POS 5U
 #define __AD7606C16_STATUS_HEAD_POS 6U
+#define __AD7606C16_UPPER_RANGE_POS 4U
+#define __AD7606C16_LOWER_RANGE_POS 0U
+#define __AD7606C16_OS_PAD_POS 4U
+#define __AD7606C16_OS_RATIO_POS 0U
+#define __AD7606C16_DIAG_MUX_UPPER_CH_POS 3U
+#define __AD7606C16_DIAG_MUX_LOWER_CH_POS 0U
+
+#define __7606C16_CLEAR_OS_PAD      ~(0xF0)
+#define __7606C16_CLEAR_OS_RATIO    ~(0x0F)
+
+#define __7606C16_CLEAR_UPPER_CH_RANGE ~(0xF0)
+#define __7606C16_CLEAR_LOWER_CH_RANGE ~(0x0F)
+
+#define __7606C16_CLEAR_UPPER_DIAG_MUX_CH ~(0x38)
+#define __7606C16_CLEAR_LOWER_DIAG_MUX_CH ~(0x07)
+
+#define __AD7606C16_CLEAR_BW(ch_no) (~(0x01 << ch_no))
+
 
 //@op_mode
 #define AD7606C16_MODE_NORMAL 0x00U
@@ -192,6 +290,10 @@ typedef struct
 #define FLAG_SET SET
 #define FLAG_RESET RESET
 
+HAL_StatusTypeDef AD7606C16_WriteReg(AD7606C16_Handle_t *hadc, AD7606C16_RegTypeDef_t reg, uint8_t data);
+
+HAL_StatusTypeDef AD7606C_Move_to_ADC_Read_Mode(AD7606C16_Handle_t *hadc);
+
 HAL_StatusTypeDef AD7606C16_ReadReg(AD7606C16_Handle_t *hadc,AD7606C16_RegTypeDef_t reg,uint8_t *pData);
 HAL_StatusTypeDef AD7606C16_Init(AD7606C16_Handle_t *hadc);
 HAL_StatusTypeDef AD7606C16_Reset_Full(AD7606C16_Handle_t *hadc);
@@ -199,9 +301,9 @@ HAL_StatusTypeDef AD7606C16_Set_Ch_Range(AD7606C16_Handle_t *hadc,AD7606C16_Chan
 HAL_StatusTypeDef AD7606C16_Set_Ch_Phase_Calib(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t phase);
 HAL_StatusTypeDef AD7606C16_Set_Ch_Offset_Calib(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t offset);
 HAL_StatusTypeDef AD7606C16_Set_Ch_Gain_Calib(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t gain);
-HAL_StatusTypeDef AD7606_Get_Vltg_Value(AD7606C16_Handle_t *hadc,uint16_t *pData);
-HAL_StatusTypeDef AD7606C16_Set_Digital_Diag(AD7606C16_Handle_t *hadc,AD7606C16_Error_t error,uint8_t en_di);
-uint8_t AD7606C16_Get_Digital_Diag_Err(AD7606C16_Handle_t *hadc,AD7606C16_Error_t error);
+HAL_StatusTypeDef AD7606_Get_ADC_Value(AD7606C16_Handle_t *hadc,uint16_t *pData);
+HAL_StatusTypeDef AD7606C16_Set_Digital_Diag(AD7606C16_Handle_t *hadc,AD7606C16_Diag_En_t error,uint8_t en_di);
+uint8_t AD7606C16_Get_Digital_Diag_Err(AD7606C16_Handle_t *hadc,AD7606C16_Diag_Error_t error);
 HAL_StatusTypeDef AD7606C16_Set_Open_Detect_En_Di(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,uint8_t en_di);
 uint8_t AD7606C16_Get_Open_Detect(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no);
 HAL_StatusTypeDef AD7606C16_Set_Diag_Mux_Ctrl(AD7606C16_Handle_t *hadc,AD7606C16_Channel_t channel_no,AD7606C16_Diag_Mux_t diag_mux);
