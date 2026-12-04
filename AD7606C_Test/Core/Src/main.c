@@ -60,12 +60,20 @@ static void MX_USART2_UART_Init(void);
 static void MX_TIM6_Init(void);
 static void MX_SPI1_Init(void);
 /* USER CODE BEGIN PFP */
-
+void Offset_check(void);
+void Gain_check(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+int16_t adc_data[8];
+double volt[8];
+uint8_t dada = 0;
+char tx[32];
+uint32_t count = 0;
+uint32_t fs = 0;
+uint32_t os = 0;
+float temperature = 0.0f;
 /* USER CODE END 0 */
 
 /**
@@ -114,39 +122,60 @@ int main(void)
   ADC.BUSY_Port = BUSY_ADC_GPIO_Port;
   ADC.BUSY_Pin = BUSY_ADC_Pin;
 
+  ADC.Init.ext_os_clk = AD7606C16_EXT_OS_CLK_DI;
   ADC.Init.op_mode = AD7606C16_MODE_NORMAL;
   ADC.Init.dout_mode = AD7606C16_DOUTX_1;
+  ADC.Init.status_header = AD7606C16_STATUS_HEAD_DI;
 
-//  AD7606C16_Init(&ADC);
-  uint16_t adc_data[8];
-  double volt[8];
-  uint8_t dada;
+  AD7606C16_Init(&ADC);
 
-  AD7606C16_Reset_Full(&ADC);
-  AD7606C16_ReadReg(&ADC, AD7606_REG_ID, (uint8_t*)&adc_data);
-  HAL_Delay(500);
-//  AD7606C16_ReadReg(&ADC, AD7606_REG_RANGE_CH1_CH2, (uint8_t*)&adc_data);
-//  HAL_Delay(500);
+  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_1, AD7606C_RANGE_DIFF_20V);
+  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_2, AD7606C_RANGE_SE_UP_12_5V);
+  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_3, AD7606C_RANGE_SE_BP_6_25V);
 
-  AD7606C16_Set_Ch_Range(&ADC, AD7606C_CHANNEL_NO_1, AD7606C_RANGE_SE_UP_5V);
-  HAL_Delay(500);
-  AD7606C16_ReadReg(&ADC, AD7606_REG_RANGE_CH1_CH2, (uint8_t*)&adc_data);
-  HAL_Delay(500);
+  AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+  AD7606C16_Set_Ch_High_Bandwidth(&ADC, AD7606C_CHANNEL_NO_4, ENABLE);
+  AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+  dada = AD7606C16_Get_Ch_High_Bandwidth(&ADC, AD7606C_CHANNEL_NO_4);
+  AD7606C16_Set_Ch_High_Bandwidth(&ADC, AD7606C_CHANNEL_NO_4, DISABLE);
+  dada = AD7606C16_Get_Ch_High_Bandwidth(&ADC, AD7606C_CHANNEL_NO_4);
 
-//  AD7606C16_ReadReg(&ADC, AD7606_REG_ID, (uint8_t*)&adc_data);
-//
-  AD7606C_Move_to_ADC_Read_Mode(&ADC);
+//  AD7606C16_Get_Ch_High_Bandwidth(&ADC, AD7606C_CHANNEL_NO_1);
+//  AD7606C16_Set_Oversampling_Ratio(&ADC, AD7606C_OS_256);
+//  AD7606C16_ReadReg(&ADC, AD7606_REG_OVERSAMPLING, &dada);
+//  AD7606C16_Set_Oversampling_Padding(&ADC, AD7606C_OS_PAD_15);
+//  AD7606C16_ReadReg(&ADC, AD7606_REG_OVERSAMPLING, &dada);
+//  AD7606C16_Set_Oversampling_Ratio(&ADC, AD7606C_OS_0);
+//  AD7606C16_Set_Oversampling_Padding(&ADC, AD7606C_OS_PAD_0);
+//  AD7606C16_Set_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0x00);
+//  AD7606C16_Set_Digital_Diag_En(&ADC, AD7606C_EN_CLK_FS_OS_COUNTER, ENABLE);
+//  count = 0;
+//  AD7606C16_Get_FS_CLK(&ADC, (uint8_t*)&fs);
+//  AD7606C16_Get_OS_CLK(&ADC, (uint8_t*)&os);
+//  sprintf(tx,"fs: %ld\r os: %ld\r\n",fs,os);
+//  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+//  delay_us(10);
+//  AD7606C16_Get_FS_CLK(&ADC, (uint8_t*)&fs);
+//  AD7606C16_Get_OS_CLK(&ADC, (uint8_t*)&os);
+//  sprintf(tx,"fs: %ld\r os: %ld\r\n",fs,os);
+//  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+  AD7606C16_Move_to_ADC_Read_Mode(&ADC);
 
-//  AD7606_Get_Vltg_Value(&ADC, adc_data);
-//  HAL_SPI_Receive(&hspi1, (uint8_t*)&adc_data, 8, 1000);
+  AD7606C16_Set_Diag_Mux_Ctrl(&ADC, AD7606C_CHANNEL_NO_8, AD7606C_DIAG_MUX_TEMP);
+  AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+  AD7606_Get_ADC_Value(&ADC, adc_data);
+  temperature = AD7606C16_TEMP_CALC(adc_data[7] * AD7606C16_LSB_SE_BP_10V);
+  sprintf(tx,"temp: %lf C\r\n",temperature);
+  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
 
-//  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_SPI_WRITE_ERR,ENABLE);
-//  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_INT_CRC_ERR,ENABLE);
-//  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_MM_CRC_ERR,ENABLE);
-//  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_SPI_READ_ERR,ENABLE);
-//  AD7606C16_Set_Digital_Diag(&ADC,AD7606_ERR_BUSY_STUCK_HIGH_ERR,ENABLE);
-
-  char tx[32];
+//  AD7606C16_Set_Diag_Mux_Ctrl(&ADC, AD7606C_CHANNEL_NO_8, AD7606C_DIAG_MUX_VDRIVE);
+  AD7606C16_Set_Diag_Mux_Ctrl(&ADC, AD7606C_CHANNEL_NO_8, AD7606C_DIAG_MUX_AGND);
+  AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+  AD7606_Get_ADC_Value(&ADC, adc_data);
+  sprintf(tx,"VAldo: %lf V\r\n",adc_data[7] * AD7606C16_LSB_SE_BP_10V);
+//  sprintf(tx,"VACC: %lf V\r\n",(AD7606C16_AVCC_CORRECTED((adc_data[7] * AD7606C16_LSB_SE_BP_10V))));
+  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+  AD7606C16_Move_to_ADC_Read_Mode(&ADC);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -156,32 +185,38 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
 	  while(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == 1)
 	  {
-		  HAL_Delay(100);
-		  AD7606_Get_Vltg_Value(&ADC, adc_data);
-	  }
+		  HAL_Delay(500);
 
-//	  while(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == 1)
-//	  {
-//
-//
-//		  HAL_Delay(100);
-//		  AD7606C16_Read_Reg(&ADC, AD7606_REG_RANGE_CH3_CH4,&dada);
-//		  sprintf(tx,"%x\r\n",dada);
-//		  HAL_UART_Transmit(&huart2,(uint8_t*)tx, strlen(tx), HAL_MAX_DELAY);
-//		  HAL_Delay(100);
-//
-//		  AD7606_Get_Vltg_Value(&ADC,adc_data);
-//		  for(int i=0;i<8;i++)
-//		  {
-//			  volt[i] = adc_data[i]*(float)(10.0/32767.0);
-//			  //sprintf(tx, "CH%d = %f\r\n", i + 1, volt[i]);
-//			  sprintf(tx,"CH%d = %lf\r",i + 1,volt[i]);
-//			  //sprintf(tx,"CH%d = %ld\r",i + 1,adc_data[i]);
-//			  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
-//		  }
-//	  }
+//		  Gain_check();
+//		  Offset_check();
+
+		  AD7606_Get_ADC_Value(&ADC, adc_data);
+		  for(int i=0;i<8;i++)
+		  {
+			  if(i==0)
+			  {
+			  volt[i] = adc_data[i] * AD7606C16_LSB_DIFF_BP_20V;
+			  }
+			  else if (i==1)
+			  {
+			  volt[i] = adc_data[i] * AD7606C16_LSB_SE_UP_12_5V;
+			  }
+			  else if (i==2)
+			  {
+			  volt[i] = adc_data[i] * AD7606C16_LSB_SE_BP_6_25V;
+			  }
+			  //sprintf(tx, "CH%d = %f\r\n", i + 1, volt[i]);
+			  sprintf(tx,"CH%d = %lfV\r",i + 1,volt[i]);
+			  //sprintf(tx,"CH%d = %ld\r",i + 1,adc_data[i]);
+			  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		  }
+		  sprintf(tx,"\r\n");
+		  HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		  count++;
+	  }
   }
   /* USER CODE END 3 */
 }
@@ -455,7 +490,77 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void Gain_check(void)
+{
+	if(count == 2)
+	{
+		AD7606C16_Set_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0x1F);
+		AD7606C16_Get_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+	}
+	else if(count == 4)
+	{
+		AD7606C16_Set_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0x3F);
+		AD7606C16_Get_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+	}
+	else if(count == 6)
+	{
+		if(AD7606C16_Set_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0x50)!=  HAL_OK)
+		{
+			sprintf(tx,"Value over for Gain\r\n");
+			HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		}
+		AD7606C16_Get_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+	}
+	else if(count == 10)
+	{
+		AD7606C16_Set_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0x00);
+		AD7606C16_Get_Ch_Gain_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+	}
+}
+void Offset_check(void)
+{
+	if(count == 2)
+	{
 
+		AD7606C16_Set_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0);
+		AD7606C16_Get_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+	}
+	else if(count == 4)
+	{
+		AD7606C16_Set_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, -50);
+		AD7606C16_Get_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+	}
+	else if(count == 6)
+	{
+		AD7606C16_Set_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, 50);
+		AD7606C16_Get_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+	}
+	else if(count == 10)
+	{
+		AD7606C16_Set_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, 0);
+		AD7606C16_Get_Ch_Offset_Calib(&ADC, AD7606C_CHANNEL_NO_1, &dada);
+		sprintf(tx,"0x%x\r\n",dada);
+		HAL_UART_Transmit(&huart2,(uint8_t *)tx,strlen(tx),HAL_MAX_DELAY);
+		AD7606C16_Move_to_ADC_Read_Mode(&ADC);
+	}
+}
 /* USER CODE END 4 */
 
 /**

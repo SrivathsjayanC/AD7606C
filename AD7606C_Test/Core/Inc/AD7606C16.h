@@ -14,6 +14,68 @@
 
 #define AD7606C_SPI_DELAY HAL_MAX_DELAY
 
+#define __AD7606C16_VDRIVE_VOLTAGE_MV 3300U
+
+#if (__AD7606C16_VDRIVE_VOLTAGE_MV < 4300)
+#define AD7606C16_AVCC_CORRECTED(adc_voltage) (adc_voltage - (0.5407f * (__AD7606C16_VDRIVE_VOLTAGE_MV / 1000.0f)) + 2.1857f)
+#endif
+
+#define AD7606C16_TEMP_CALC(adc_voltage) (((adc_voltage - 0.18353f) / 0.000480f) + 25.0f)
+
+//@op_mode
+#define AD7606C16_MODE_NORMAL 0x00U
+#define AD7606C16_MODE_STBY 0x01U
+#define AD7606C16_MODE_AUTOSTBY 0x02U
+#define AD7606C16_MODE_SHUTDOWN 0x03U
+//@dout_mode
+#define AD7606C16_DOUTX_1 0x00U
+#define AD7606C16_DOUTX_2 0x01U
+#define AD7606C16_DOUTX_4 0x02U
+#define AD7606C16_DOUTX_8 0x03U
+//@ext_os_clk
+#define AD7606C16_EXT_OS_CLK_DI RESET
+#define AD7606C16_EXT_OS_CLK_EN SET
+//@status_header
+#define AD7606C16_STATUS_HEAD_DI RESET
+#define AD7606C16_STATUS_HEAD_EN SET
+//@en_di
+#define ENABLE SET
+#define DISABLE RESET
+
+#define ERR_SET SET
+#define ERR_RESET RESET
+
+#define FLAG_SET SET
+#define FLAG_RESET RESET
+
+/**
+ * @brief  LSB step sizes in Volts (V) for AD7606C-16 input ranges (V_REF = 2.5 V).
+ * @note   1. Software Mode Only: All ranges except ±5 V and ±10 V bipolar single-ended
+ *            require Software Mode (OS[2:0] = 0b111, configured via registers 0x03–0x06).
+ *         2. Precision: Values below are rounded datasheet figures (Tables 11 & 12).
+ *            For full 16-bit precision across the span, compute exact values using:
+ *            (FSR_V / 65536.0f).
+ */
+
+// Unipolar Single-Ended Ranges (Straight Binary Output Coding)
+#define AD7606C16_LSB_SE_UP_5V        0.0000763f    // 0 V to 5 V      (76.3 µV)
+#define AD7606C16_LSB_SE_UP_10V       0.0001526f    // 0 V to 10 V     (152.6 µV)
+#define AD7606C16_LSB_SE_UP_12_5V     0.0001907f    // 0 V to 12.5 V   (190.7 µV)
+
+// Bipolar Single-Ended Ranges (Twos Complement Output Coding)
+#define AD7606C16_LSB_SE_BP_2_5V      0.0000763f    // ±2.5 V          (76.3 µV)
+#define AD7606C16_LSB_SE_BP_5V        0.0001526f    // ±5 V            (152.6 µV)
+#define AD7606C16_LSB_SE_BP_6_25V     0.0001907f    // ±6.25 V         (190.7 µV)
+#define AD7606C16_LSB_SE_BP_10V       0.0003052f    // ±10 V           (305.2 µV)
+#define AD7606C16_LSB_SE_BP_12_5V     0.0003815f    // ±12.5 V         (381.5 µV)
+
+// Bipolar Differential Ranges (Twos Complement Output Coding)
+#define AD7606C16_LSB_DIFF_BP_5V      0.0001526f    // ±5 V            (152.6 µV)
+#define AD7606C16_LSB_DIFF_BP_10V     0.0003052f    // ±10 V           (305.2 µV)
+#define AD7606C16_LSB_DIFF_BP_12_5V   0.0003815f    // ±12.5 V         (381.5 µV)
+#define AD7606C16_LSB_DIFF_BP_20V     0.00061035f   // ±20 V           (610.35 µV)
+
+
 typedef enum
 {
     AD7606_REG_STATUS                  = 0x01U,
@@ -203,33 +265,6 @@ typedef struct
 #define RESET 0x00U
 #define SET 0x01U
 
-/**
- * @brief  LSB step sizes in millivolts (mV) for AD7606C-16 input ranges (V_REF = 2.5 V).
- * @note   1. Software Mode Only: All ranges except ±5 V and ±10 V bipolar single-ended
- *            require Software Mode (OS[2:0] = 0b111, configured via registers 0x03–0x06).
- *         2. Precision: Values below are rounded datasheet figures (Tables 11 & 12).
- *            For full 16-bit precision across the span, compute exact values using:
- *            (FSR_mV / 65536.0f).
- */
-
-// Unipolar Single-Ended Ranges (Straight Binary Output Coding)
-#define AD7606C16_LSB_SE_UP_5V        0.0763f   // 0 V to 5 V      (76.3 µV)
-#define AD7606C16_LSB_SE_UP_10V       0.1526f   // 0 V to 10 V     (152.6 µV)
-#define AD7606C16_LSB_SE_UP_12_5V     0.1907f   // 0 V to 12.5 V   (190.7 µV)
-
-// Bipolar Single-Ended Ranges (Twos Complement Output Coding)
-#define AD7606C16_LSB_SE_BP_2_5V      0.0763f   // ±2.5 V          (76.3 µV)
-#define AD7606C16_LSB_SE_BP_5V        0.1526f   // ±5 V            (152.6 µV)
-#define AD7606C16_LSB_SE_BP_6_25V     0.1907f   // ±6.25 V         (190.7 µV)
-#define AD7606C16_LSB_SE_BP_10V       0.3052f   // ±10 V           (305.2 µV)
-#define AD7606C16_LSB_SE_BP_12_5V     0.3815f   // ±12.5 V         (381.5 µV)
-
-// Bipolar Differential Ranges (Twos Complement Output Coding)
-#define AD7606C16_LSB_DIFF_BP_5V      0.1526f   // ±5 V            (152.6 µV)
-#define AD7606C16_LSB_DIFF_BP_10V     0.3052f   // ±10 V           (305.2 µV)
-#define AD7606C16_LSB_DIFF_BP_12_5V   0.3815f   // ±12.5 V         (381.5 µV)
-#define AD7606C16_LSB_DIFF_BP_20V     0.61035f  // ±20 V           (610.35 µV)
-
 #define __AD7606C16_MAX_GAIN  0x3F
 
 #define __AD7606C16_ADDR_POS 0x8U
@@ -260,40 +295,15 @@ typedef struct
 #define __7606C16_CLEAR_UPPER_CH_RANGE ~(0xF0)
 #define __7606C16_CLEAR_LOWER_CH_RANGE ~(0x0F)
 
+#define __7606C16_RESET_OFFSET 0x80
+
 #define __7606C16_CLEAR_UPPER_DIAG_MUX_CH ~(0x38)
 #define __7606C16_CLEAR_LOWER_DIAG_MUX_CH ~(0x07)
 
 #define __AD7606C16_CLEAR_BW(ch_no) (~(0x01 << ch_no))
 
-
-//@op_mode
-#define AD7606C16_MODE_NORMAL 0x00U
-#define AD7606C16_MODE_STBY 0x01U
-#define AD7606C16_MODE_AUTOSTBY 0x02U
-#define AD7606C16_MODE_SHUTDOWN 0x03U
-//@dout_mode
-#define AD7606C16_DOUTX_1 0x00U
-#define AD7606C16_DOUTX_2 0x01U
-#define AD7606C16_DOUTX_4 0x02U
-#define AD7606C16_DOUTX_8 0x03U
-//@ext_os_clk
-#define AD7606C16_EXT_OS_CLK_DI RESET
-#define AD7606C16_EXT_OS_CLK_EN SET
-//@status_header
-#define AD7606C16_STATUS_HEAD_DI RESET
-#define AD7606C16_STATUS_HEAD_EN SET
-//@en_di
-#define ENABLE SET
-#define DISABLE RESET
-
-#define ERR_SET SET
-#define ERR_RESET RESET
-
-#define FLAG_SET SET
-#define FLAG_RESET RESET
-
 HAL_StatusTypeDef AD7606C16_Init (AD7606C16_Handle_t *hadc);
-HAL_StatusTypeDef AD7606C_Move_to_ADC_Read_Mode (AD7606C16_Handle_t *hadc);
+HAL_StatusTypeDef AD7606C16_Move_to_ADC_Read_Mode (AD7606C16_Handle_t *hadc);
 HAL_StatusTypeDef AD7606C16_WriteReg (AD7606C16_Handle_t *hadc, AD7606C16_RegTypeDef_t ad7606_reg, uint8_t data);
 HAL_StatusTypeDef AD7606C16_ReadReg (AD7606C16_Handle_t *hadc, AD7606C16_RegTypeDef_t ad7606_reg, uint8_t * p_Data);
 HAL_StatusTypeDef AD7606C16_Reset_Full (AD7606C16_Handle_t *hadc);
@@ -320,7 +330,7 @@ HAL_StatusTypeDef AD7606C16_Set_Diag_Mux_Ctrl (AD7606C16_Handle_t *hadc, AD7606C
 
 HAL_StatusTypeDef AD7606C16_Get_FS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Data);
 HAL_StatusTypeDef AD7606C16_Get_OS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Data);
-HAL_StatusTypeDef AD7606_Get_ADC_Value (AD7606C16_Handle_t *hadc, uint16_t * p_Data);
+HAL_StatusTypeDef AD7606_Get_ADC_Value (AD7606C16_Handle_t *hadc, int16_t * p_Data);
 
 
 #endif /* AD7606C16_H_ */

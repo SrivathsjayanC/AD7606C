@@ -53,6 +53,7 @@ HAL_StatusTypeDef AD7606C16_Init (AD7606C16_Handle_t *hadc)
 	delay_us(300); /* blocking delay added to wait to ensure ADC is ready after reset*/
 
 	uint8_t reg = 0;
+	HAL_StatusTypeDef status;
 
 	if ((hadc->Init.op_mode > AD7606C16_MODE_SHUTDOWN) ||
 			(hadc->Init.ext_os_clk > AD7606C16_EXT_OS_CLK_EN) ||
@@ -78,7 +79,14 @@ HAL_StatusTypeDef AD7606C16_Init (AD7606C16_Handle_t *hadc)
 	{
 		reg |= (0x01U << __AD7606C16_STATUS_HEAD_POS);
 	}
-	return AD7606C16_WriteReg(hadc, AD7606_REG_CONFIG, reg);
+
+	status = AD7606C16_WriteReg(hadc, AD7606_REG_CONFIG, reg);
+	if (status != HAL_OK)
+	{
+		return status;
+	}
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	return status;
 }
 /**
  * @brief  Exits register mode and returns the AD7606C-16 to ADC read mode.
@@ -90,7 +98,7 @@ HAL_StatusTypeDef AD7606C16_Init (AD7606C16_Handle_t *hadc)
  * @retval HAL_OK    Transition command transmitted successfully.
  * @retval HAL_ERROR SPI communication failure.
  */
-HAL_StatusTypeDef AD7606C_Move_to_ADC_Read_Mode (AD7606C16_Handle_t *hadc)
+HAL_StatusTypeDef AD7606C16_Move_to_ADC_Read_Mode (AD7606C16_Handle_t *hadc)
 {
 	uint16_t tx = 0x0000;
 	HAL_StatusTypeDef status;
@@ -308,12 +316,12 @@ uint8_t AD7606C16_Get_Ch_High_Bandwidth (AD7606C16_Handle_t *hadc, AD7606C16_Cha
 {
 	if (hadc == NULL || hadc->hspi == NULL)
 	{
-		return HAL_ERROR;
+		return 0x99;
 	}
 
 	if (ad7606c_channel_no > AD7606C_CHANNEL_NO_8)
 	{
-		return HAL_ERROR;
+		return 0x99;
 	}
 	uint8_t reg = 0;
 	HAL_StatusTypeDef status;
@@ -322,7 +330,15 @@ uint8_t AD7606C16_Get_Ch_High_Bandwidth (AD7606C16_Handle_t *hadc, AD7606C16_Cha
 	{
 		return 0x99;
 	}
-	return (reg & (0x01 << ad7606c_channel_no));
+
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+
+	if (status != HAL_OK)
+	{
+		return 0x99;
+	}
+
+	return ((reg & (0x01 << ad7606c_channel_no)) >> ad7606c_channel_no);
 }
 /**
  * @brief  Configures the oversampling ratio of the AD7606C-16.
@@ -336,9 +352,9 @@ uint8_t AD7606C16_Get_Ch_High_Bandwidth (AD7606C16_Handle_t *hadc, AD7606C16_Cha
  * @retval HAL_OK    Oversampling ratio updated successfully.
  * @retval HAL_ERROR Invalid parameters or SPI communication failure.
  */
-HAL_StatusTypeDef AD7606C16_Set_Oversampling_Ratio (AD7606C16_Handle_t *hadc, AD7606C16_Os_Ratio_t ad7606c_os_ratio)
+HAL_StatusTypeDef AD7606C16_Set_Oversampling_Ratio (AD7606C16_Handle_t *hadc, AD7606C16_Os_Ratio_t ad7606c_os)
 {
-	if (ad7606c_os_ratio > AD7606C_OS_256)
+	if (ad7606c_os > AD7606C_OS_256)
 	{
 		return HAL_ERROR;
 	}
@@ -352,7 +368,7 @@ HAL_StatusTypeDef AD7606C16_Set_Oversampling_Ratio (AD7606C16_Handle_t *hadc, AD
 	}
 
 	reg &= __7606C16_CLEAR_OS_RATIO;
-	reg |= ad7606c_os_ratio << __AD7606C16_OS_RATIO_POS;
+	reg |= ad7606c_os << __AD7606C16_OS_RATIO_POS;
 
 	return AD7606C16_WriteReg(hadc, AD7606_REG_OVERSAMPLING, reg);
 }
@@ -434,12 +450,18 @@ HAL_StatusTypeDef AD7606C16_Get_Ch_Gain_Calib (AD7606C16_Handle_t *hadc, AD7606C
 	    return HAL_ERROR;
 	}
 
-	if ((ad7606c_channel_no > AD7606C_CHANNEL_NO_8) ||
-			(gain > __AD7606C16_MAX_GAIN))
+	if (ad7606c_channel_no > AD7606C_CHANNEL_NO_8)
 	{
 	    return HAL_ERROR;
 	}
-	return AD7606C16_ReadReg(hadc, (AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_GAIN + ad7606c_channel_no), p_Data);
+	HAL_StatusTypeDef status;
+	status = AD7606C16_ReadReg(hadc, (AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_GAIN + ad7606c_channel_no), p_Data);
+	if (status != HAL_OK)
+	{
+		return status;
+	}
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	return status;
 }
 /**
  * @brief  Configures the offset calibration value of a specified channel.
@@ -460,13 +482,13 @@ HAL_StatusTypeDef AD7606C16_Set_Ch_Offset_Calib (AD7606C16_Handle_t *hadc, AD760
 	{
 	    return HAL_ERROR;
 	}
-
 	if (ad7606c_channel_no > AD7606C_CHANNEL_NO_8)
 	{
 	    return HAL_ERROR;
 	}
-
-	return AD7606C16_WriteReg(hadc,(AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_OFFSET + ad7606c_channel_no), offset);
+	uint8_t rx = 0;
+	rx = offset - 0x80;
+	return AD7606C16_WriteReg(hadc,(AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_OFFSET + ad7606c_channel_no), rx	);
 }
 /**
  * @brief  Reads the offset calibration value of a specified channel.
@@ -490,7 +512,14 @@ HAL_StatusTypeDef AD7606C16_Get_Ch_Offset_Calib (AD7606C16_Handle_t *hadc, AD760
 	{
 	    return HAL_ERROR;
 	}
-	return AD7606C16_ReadReg(hadc, (AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_OFFSET + ad7606c_channel_no), p_Data);
+	HAL_StatusTypeDef status;
+	status = AD7606C16_ReadReg(hadc, (AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_OFFSET + ad7606c_channel_no), p_Data);
+	if (status != HAL_OK)
+	{
+		return status;
+	}
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	return status;
 }
 /**
  * @brief  Configures the phase calibration value of a specified channel.
@@ -539,7 +568,14 @@ HAL_StatusTypeDef AD7606C16_Get_Ch_Phase_Calib (AD7606C16_Handle_t *hadc, AD7606
 	{
 	    return HAL_ERROR;
 	}
-	return AD7606C16_ReadReg(hadc, (AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_PHASE + ad7606c_channel_no), p_Data);
+	HAL_StatusTypeDef status;
+	status = AD7606C16_ReadReg(hadc, (AD7606C16_RegTypeDef_t)(AD7606_REG_CH1_PHASE + ad7606c_channel_no), p_Data);
+	if (status != HAL_OK)
+	{
+		return status;
+	}
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	return status;
 }
 /**
  * @brief  Enables or disables a digital diagnostic function of the AD7606C-16.
@@ -554,13 +590,13 @@ HAL_StatusTypeDef AD7606C16_Get_Ch_Phase_Calib (AD7606C16_Handle_t *hadc, AD7606
  * @retval HAL_OK    Digital diagnostic configuration updated successfully.
  * @retval HAL_ERROR Invalid parameters or SPI communication failure.
  */
-HAL_StatusTypeDef AD7606C16_Set_Digital_Diag_En (AD7606C16_Handle_t *hadc, AD7606C16_Diag_En_t ad7606c_diag_en, uint8_t en_di)
+HAL_StatusTypeDef AD7606C16_Set_Digital_Diag_En (AD7606C16_Handle_t *hadc, AD7606C16_Diag_En_t ad7606c_en, uint8_t en_di)
 {
 	if (hadc == NULL )
 	{
 		return HAL_ERROR;
 	}
-	if ((en_di > ENABLE) || (ad7606c_diag_en > AD7606C_EN_INTERFACE_CHECK))
+	if ((en_di > ENABLE) || (ad7606c_en > AD7606C_EN_INTERFACE_CHECK))
 	{
 		return HAL_ERROR;
 	}
@@ -575,11 +611,11 @@ HAL_StatusTypeDef AD7606C16_Set_Digital_Diag_En (AD7606C16_Handle_t *hadc, AD760
 
 	if (en_di == ENABLE)
 	{
-		rx |= (1 << (uint8_t)ad7606c_diag_en);
+		rx |= (1 << (uint8_t)ad7606c_en);
 	}
 	else
 	{
-		rx &= ~(1 << (uint8_t)ad7606c_diag_en);
+		rx &= ~(1 << (uint8_t)ad7606c_en);
 	}
 	status = AD7606C16_WriteReg(hadc, AD7606_REG_DIGITAL_DIAG_ENABLE, rx);
 
@@ -606,7 +642,12 @@ uint8_t AD7606C16_Get_Digital_Diag_Err (AD7606C16_Handle_t *hadc, AD7606C16_Diag
 	{
 		return 0x99;
 	}
-	if (rx & (1 << ad7606c_err))
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	if (status != HAL_OK)
+	{
+		return 0x99;
+	}
+	if ((rx & (1 << ad7606c_err)) >> ad7606c_err)
 	{
 		return ERR_SET;
 	}
@@ -677,7 +718,12 @@ uint8_t AD7606C16_Get_Open_Detect (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t
 	{
 		return 0x99;
 	}
-	if (rx & (1 << ad7606c_channel_no))
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	if (status != HAL_OK)
+	{
+		return 0x99;
+	}
+	if ((rx & (1 << ad7606c_channel_no)) >> ad7606c_channel_no)
 	{
 		return FLAG_SET;
 	}
@@ -689,6 +735,9 @@ uint8_t AD7606C16_Get_Open_Detect (AD7606C16_Handle_t *hadc, AD7606C16_Channel_t
  *          then performs a read-modify-write operation on the corresponding channel-pair
  *          diagnostic multiplexer register to update the selected channel without altering
  *          its paired channel.
+ *
+ * @pre    The selected channel range must be configured to single-ended +/-10 V.
+ * @note   Channel 8 (AD7606C_CHANNEL_NO_8) is recommended per the AD7606C-16 datasheet.
  *
  * @param[in] hadc               Pointer to the AD7606C-16 handle structure.
  * @param[in] ad7606c_channel_no ADC channel to configure.
@@ -738,7 +787,18 @@ HAL_StatusTypeDef AD7606C16_Set_Diag_Mux_Ctrl (AD7606C16_Handle_t *hadc, AD7606C
  */
 HAL_StatusTypeDef AD7606C16_Get_FS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Data)
 {
-	return AD7606C16_ReadReg(hadc, AD7606_REG_FS_CLK_COUNTER, p_Data);
+	if (hadc == NULL || p_Data == NULL)
+	{
+		return HAL_ERROR;
+	}
+	HAL_StatusTypeDef status;
+	status = AD7606C16_ReadReg(hadc, AD7606_REG_FS_CLK_COUNTER, p_Data);
+	if (status != HAL_OK)
+	{
+		return status;
+	}
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	return status;
 }
 /**
  * @brief  Reads the oversampling clock counter register of the AD7606C-16.
@@ -752,7 +812,18 @@ HAL_StatusTypeDef AD7606C16_Get_FS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Da
  */
 HAL_StatusTypeDef AD7606C16_Get_OS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Data)
 {
-	return AD7606C16_ReadReg(hadc, AD7606_REG_OS_CLK_COUNTER, p_Data);
+	if (hadc == NULL || p_Data == NULL)
+	{
+		return HAL_ERROR;
+	}
+	HAL_StatusTypeDef status;
+	status = AD7606C16_ReadReg(hadc, AD7606_REG_OS_CLK_COUNTER, p_Data);
+	if (status != HAL_OK)
+	{
+		return status;
+	}
+	status = AD7606C16_Move_to_ADC_Read_Mode(hadc);
+	return status;
 }
 /**
  * @brief  Triggers an ADC conversion and reads conversion results for all 8 channels.
@@ -766,7 +837,7 @@ HAL_StatusTypeDef AD7606C16_Get_OS_CLK (AD7606C16_Handle_t *hadc, uint8_t * p_Da
  * @retval HAL_OK    ADC conversion values read successfully.
  * @retval HAL_ERROR Invalid parameters or SPI communication failure.
  */
-HAL_StatusTypeDef AD7606_Get_ADC_Value (AD7606C16_Handle_t *hadc, uint16_t * p_Data)
+HAL_StatusTypeDef AD7606_Get_ADC_Value (AD7606C16_Handle_t *hadc, int16_t * p_Data)
 {
 	if (hadc == NULL || hadc->hspi == NULL || hadc->CS_Port == NULL|| p_Data == NULL)
 	{
@@ -778,7 +849,6 @@ HAL_StatusTypeDef AD7606_Get_ADC_Value (AD7606C16_Handle_t *hadc, uint16_t * p_D
 	hadc->CONVST_Port->BSRR = (uint32_t)hadc->CONVST_Pin;
 	delay_us(1);
 	hadc->CONVST_Port->BSRR = (uint32_t)hadc->CONVST_Pin<<16;
-	delay_us(1);
 
 	while(hadc->BUSY_Port->IDR & hadc->BUSY_Pin);
 
